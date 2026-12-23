@@ -8,3 +8,5 @@ set "TARGET=%LOCALAPPDATA%\Programs\QalculateNumLock"
 robocopy "%~dp0." "%TARGET%" /E /NFL /NDL /NJH /NJS >nul
 if errorlevel 8 (echo Copy failed. & pause & exit /b 1)
 start "" "%TARGET%\bin\qalculate-qt.exe"
+rem Start menu shortcut.
+powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs') + '\Qalculate NumLock.lnk'); $s.TargetPath = $env:TARGET + '\bin\qalculate-qt.exe'; $s.WorkingDirectory = $env:TARGET + '\bin'; $s.Save()"
