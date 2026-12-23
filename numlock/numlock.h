@@ -12,13 +12,12 @@
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <QToolTip>
-#include <windows.h>
+#include "keys.h"
 
 namespace numlock {
 
 static QMainWindow *win = nullptr;
 static bool quitting = false;
-static HHOOK hook = nullptr;
 
 static void showCalculator() {
 	win->setWindowState(win->windowState() & ~Qt::WindowMinimized);
@@ -39,24 +38,6 @@ static void toggle() {
 	QWidget *active = QApplication::activeWindow();
 	if(win->isVisible() && !win->isMinimized() && active) win->hide();
 	else showCalculator();
-}
-
-static LRESULT CALLBACK keyboardProc(int code, WPARAM wParam, LPARAM lParam) {
-	if(code == HC_ACTION) {
-		const KBDLLHOOKSTRUCT *key = reinterpret_cast<KBDLLHOOKSTRUCT*>(lParam);
-		if(key->vkCode == VK_NUMLOCK && !(key->flags & LLKHF_INJECTED)) {
-			static bool down = false;
-			if(wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-				if(!down) QTimer::singleShot(0, win, [](){toggle();});
-				down = true;
-			} else {
-				down = false;
-			}
-			// Swallow the key so the numeric keypad stays on.
-			return 1;
-		}
-	}
-	return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
 class Filter : public QObject {
@@ -104,7 +85,8 @@ static void install(QMainWindow *window) {
 	});
 	tray->show();
 
-	hook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0);
+	// Called on the keyboard thread; the window is touched only on its own thread.
+	startKeyboard([](){QMetaObject::invokeMethod(win, [](){toggle();}, Qt::QueuedConnection);});
 	if(!(GetKeyState(VK_NUMLOCK) & 1)) {
 		keybd_event(VK_NUMLOCK, 0x45, KEYEVENTF_EXTENDEDKEY, 0);
 		keybd_event(VK_NUMLOCK, 0x45, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
