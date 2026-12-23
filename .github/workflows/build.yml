@@ -30,7 +30,10 @@ jobs:
       - name: Build
         run: |
           cd src-qt
-          qmake6 && make -j$(nproc) release || make -j$(nproc)
+          LR="$(cygpath -u "$(qmake6 -query QT_HOST_BINS)")/lrelease.exe"
+          for f in translations/*.ts; do "$LR" "$f" -qm "${f%.ts}.qm"; done
+          qmake6
+          make -j$(nproc) release
       - name: Package
         run: |
           mkdir -p out/bin out/share
