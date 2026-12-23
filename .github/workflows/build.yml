@@ -41,7 +41,7 @@ jobs:
           cp "$EXE" out/bin/
           windeployqt6 --release out/bin/qalculate-qt.exe
           for f in out/bin/*.exe out/bin/*.dll out/bin/*/*.dll; do
-            ntldd -R "$f" | grep -i 'ucrt64' | awk '{print $3}'
+            ntldd -R "$f" | { grep -i 'ucrt64' || true; } | awk '{print $3}'
           done | sort -u | while read -r d; do cp -n "$(cygpath -u "$d")" out/bin/ || true; done
           cp -r /ucrt64/share/qalculate out/share/
           cp numlock/install.cmd out/
