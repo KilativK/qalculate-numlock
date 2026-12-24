@@ -56,7 +56,7 @@ class Filter : public QObject {
 				hideCalculator();
 				return true;
 			}
-			if(firstLayout && o == win && e->type() == QEvent::Show) QTimer::singleShot(0, win, [](){applyFirstLayout(win);});
+			if(!layoutApplied && o == win && e->type() == QEvent::Show) QTimer::singleShot(0, win, [](){applyLayout(win);});
 			if(e->type() == QEvent::MouseButtonPress && static_cast<QMouseEvent*>(e)->button() == Qt::MiddleButton) {
 				QWidget *w = qobject_cast<QWidget*>(o);
 				if(w && w->window() == win) {
@@ -84,6 +84,7 @@ static void install(QMainWindow *window) {
 	QMenu *menu = new QMenu();
 	menu->addAction(QStringLiteral("Калькулятор"), qApp, [](){showCalculator();});
 	menu->addAction(QStringLiteral("Вийти"), qApp, [](){
+		saveLayout(win);
 		quitting = true;
 		if(win->close()) qApp->quit();
 		else quitting = false;

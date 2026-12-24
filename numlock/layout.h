@@ -1,6 +1,7 @@
 // Window layout: compact with the keypad on the first start, afterwards whatever the user left.
 #pragma once
 #include <QDockWidget>
+#include <QGuiApplication>
 #include <QMainWindow>
 #include <QScreen>
 #include <QSettings>
@@ -11,6 +12,7 @@
 namespace numlock {
 
 static bool firstLayout = false;
+static bool layoutApplied = false;
 
 // Before the window is created: forget the layout saved by earlier versions, once.
 static void prepareLayout() {
@@ -27,8 +29,10 @@ static void prepareLayout() {
 }
 
 static void saveLayout(QMainWindow *w) {
-	// Until the first layout is applied there is nothing worth remembering.
-	if(firstLayout) return;
+	// Before the window has been shown there is nothing new to remember.
+	if(!layoutApplied) return;
+	QSettings mark(QStringLiteral("HKEY_CURRENT_USER\\Software\\QalculateNumLock"), QSettings::NativeFormat);
+	mark.setValue(QStringLiteral("Window"), w->geometry());
 	settings->window_state = w->saveState();
 	settings->window_geometry = w->saveGeometry();
 	if(QSplitter *s = w->centralWidget()->findChild<QSplitter*>()) settings->splitter_state = s->saveState();
@@ -38,7 +42,6 @@ static void saveLayout(QMainWindow *w) {
 
 // After the window is on screen for the first time: small, in the corner above the taskbar.
 static void applyFirstLayout(QMainWindow *w) {
-	if(!firstLayout || !w->isVisible()) return;
 	w->resize(414, 349);
 	if(QDockWidget *keypad = w->findChild<QDockWidget*>(QStringLiteral("keypad-dock"))) w->resizeDocks({keypad}, {185}, Qt::Vertical);
 	if(QSplitter *s = w->centralWidget()->findChild<QSplitter*>()) {
@@ -53,7 +56,32 @@ static void applyFirstLayout(QMainWindow *w) {
 	firstLayout = false;
 	QSettings mark(QStringLiteral("HKEY_CURRENT_USER\\Software\\QalculateNumLock"), QSettings::NativeFormat);
 	mark.setValue(QStringLiteral("LayoutReady"), 1);
-	saveLayout(w);
+}
+
+// Qt's own restoring puts this window one title bar too low, a bit more at every start.
+static void restorePlace(QMainWindow *w) {
+	QSettings mark(QStringLiteral("HKEY_CURRENT_USER\\Software\\QalculateNumLock"), QSettings::NativeFormat);
+	QRect r = mark.value(QStringLiteral("Window")).toRect();
+	if(!r.isValid()) return;
+	QScreen *screen = QGuiApplication::screenAt(r.center());
+	if(!screen) screen = QGuiApplication::primaryScreen();
+	// Keep the whole window, title bar included, off the taskbar and on the screen.
+	const QRect area = screen->availableGeometry().adjusted(0, w->geometry().top() - w->frameGeometry().top(), 0, 0);
+	r.setSize(r.size().boundedTo(area.size()));
+	if(r.right() > area.right()) r.moveRight(area.right());
+	if(r.bottom() > area.bottom()) r.moveBottom(area.bottom());
+	if(r.left() < area.left()) r.moveLeft(area.left());
+	if(r.top() < area.top()) r.moveTop(area.top());
+	w->setGeometry(r);
+}
+
+static void applyLayout(QMainWindow *w) {
+	if(layoutApplied || !w->isVisible()) return;
+	const bool first = firstLayout;
+	if(first) applyFirstLayout(w);
+	else restorePlace(w);
+	layoutApplied = true;
+	if(first) saveLayout(w);
 }
 
 }

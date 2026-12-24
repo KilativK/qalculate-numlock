@@ -72,6 +72,9 @@ Test-That 'keypad can be closed' ($null -eq (Find-Keypad $w))
 Close-Calculator $w $p
 
 $p = Start-Calculator; $w = Find-Calculator $p
+$again = $w.Current.BoundingRectangle
+Write-Note "second restart: $again"
+Test-That 'second restart: has not moved' ([Math]::Abs($again.X - $moved.X) -le 2 -and [Math]::Abs($again.Y - $moved.Y) -le 2)
 Test-That 'restart: keypad closed by the user stays closed' ($null -eq (Find-Keypad $w))
 Stop-Process -Id $p.Id -Force
 "::notice::" + ($script:log -join '%0A')
