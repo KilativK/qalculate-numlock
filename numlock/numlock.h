@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <QToolTip>
 #include "keys.h"
+#include "layout.h"
 
 namespace numlock {
 
@@ -34,9 +35,14 @@ static void showCalculator() {
 	win->activateWindow();
 }
 
+static void hideCalculator() {
+	saveLayout(win);
+	win->hide();
+}
+
 static void toggle() {
 	QWidget *active = QApplication::activeWindow();
-	if(win->isVisible() && !win->isMinimized() && active) win->hide();
+	if(win->isVisible() && !win->isMinimized() && active) hideCalculator();
 	else showCalculator();
 }
 
@@ -47,9 +53,10 @@ class Filter : public QObject {
 			if(o == win && e->type() == QEvent::Close && !quitting) {
 				// The close button hides to the tray, so NumLock keeps working.
 				e->ignore();
-				win->hide();
+				hideCalculator();
 				return true;
 			}
+			if(firstLayout && o == win && e->type() == QEvent::Show) QTimer::singleShot(0, win, [](){applyFirstLayout(win);});
 			if(e->type() == QEvent::MouseButtonPress && static_cast<QMouseEvent*>(e)->button() == Qt::MiddleButton) {
 				QWidget *w = qobject_cast<QWidget*>(o);
 				if(w && w->window() == win) {
@@ -68,7 +75,10 @@ static void install(QMainWindow *window) {
 	QApplication::setQuitOnLastWindowClosed(false);
 	win->setWindowFlag(Qt::Tool, true); // no taskbar button
 	qApp->installEventFilter(new Filter(qApp));
-	QObject::connect(qApp, &QGuiApplication::commitDataRequest, qApp, [](QSessionManager&){quitting = true;});
+	QObject::connect(qApp, &QGuiApplication::commitDataRequest, qApp, [](QSessionManager&){
+		quitting = true;
+		saveLayout(win);
+	});
 
 	QSystemTrayIcon *tray = new QSystemTrayIcon(QApplication::windowIcon(), qApp);
 	QMenu *menu = new QMenu();

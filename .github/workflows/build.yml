@@ -58,6 +58,9 @@ jobs:
           Start-Sleep -Seconds 20
           if ($p.HasExited) { throw "calculator exited with code $($p.ExitCode)" }
           Stop-Process -Id $p.Id
+      - name: Test the window layout
+        shell: powershell
+        run: .\numlock\test-layout.ps1 -Exe out\bin\qalculate-qt.exe
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
